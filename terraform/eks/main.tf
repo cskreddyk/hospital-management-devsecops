@@ -21,7 +21,7 @@ variable "admin_cidr" {
 variable "kubernetes_version" { type = string }
 module "vpc" {
   source               = "terraform-aws-modules/vpc/aws"
-  version              = "5.21.0"
+  version              = "6.9.0"
   name                 = "hms"
   cidr                 = "10.81.0.0/16"
   azs                  = ["ap-northeast-1a", "ap-northeast-1c"]
