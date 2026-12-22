@@ -10,7 +10,7 @@ data "aws_ssm_parameter" "ubuntu" {
 }
 module "vpc" {
   source               = "terraform-aws-modules/vpc/aws"
-  version              = "5.21.0"
+  version              = "6.9.0"
   name                 = "hms-controller"
   cidr                 = "10.80.0.0/16"
   azs                  = ["ap-northeast-1a"]
