@@ -1,0 +1,16 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+spec:
+  scaleTargetRef:
+    name: worker
+  minReplicaCount: 1
+  maxReplicaCount: 3
+  triggers:
+  - type: cron
+    metadata:
+      timezone: Asia/Kolkata
+      start: 0 9 * * *
+      end: 0 18 * * *
+      desiredReplicas: '2'

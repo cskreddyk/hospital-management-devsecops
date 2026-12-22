@@ -1,0 +1,6 @@
+apiVersion: training.example.org/v1
+kind: Ward
+metadata:
+  name: demo
+spec:
+  beds: 12

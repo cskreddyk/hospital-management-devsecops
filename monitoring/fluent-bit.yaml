@@ -1,0 +1,3 @@
+config:
+  outputs: "[OUTPUT]\n    Name loki\n    Match kube.*\n    Host loki-gateway.monitoring.svc.cluster.local\n\
+    \    Port 80\n    Labels job=fluentbit\n    Line_Format json\n"

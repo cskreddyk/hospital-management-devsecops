@@ -1,0 +1,11 @@
+# Spend controls and teardown
+
+Local Docker practice does not need AWS. Before applying either stack set a sandbox budget and email notifications. Budget alerts do not cap charges. Price the intended runtime at https://calculator.aws/ for Asia Pacific (Tokyo). No live quote is bundled.
+
+Estimate the controller separately using hours × (one t3.medium + public IPv4) plus 50 GiB gp3 prorated. For EKS include the control plane version support tier, two t3.large workers, 80 GiB total root storage, one NAT gateway plus IPv4 and data processing, EBS claims per namespace, optional backup volumes, logs, KMS keys, S3 versions, snapshots, ECR and transfers. Add capacity for monitoring, extra replicas and mesh sidecars. One NAT is a lab cost choice with an availability tradeoff. Retained storage keeps billing after deleting pods. The cluster persists when the controller stops.
+
+1. Verify the AWS account and context. Export required data and test restore. Disable GitOps reconciliation, remove ingress/gateways/load balancers and uninstall demo releases. Inspect kubectl get pv and record retained volume IDs. Clean up optional add-ons and snapshot dependencies.
+2. ECR refuses to delete a nonempty repo. Preserve needed artifacts and explicitly review repository cleanup in the AWS console. Do not delete a KMS key that protects retained data.
+3. Run terraform -chdir=terraform/eks plan -destroy -out=remove.plan and review every item. If intended, run terraform -chdir=terraform/eks apply remove.plan. Alternatively use Jenkinsfile.destroy on a separate trusted hms-infra node with EXPECTED_ACCOUNT, STATE_BUCKET, both TF_VAR values, a restricted infrastructure session, and approval by hms-infra-admins. This job only handles EKS. Keep it separate from the build job.
+4. Inspect EC2 volumes, IPs, snapshots, NAT gateways, network interfaces, CloudWatch and independent buckets. Remove only the identified disposable resources after retention review.
+5. Retain the state files until all dependent infrastructure is gone. Archive the state securely. A versioned bucket requires removing all versions and delete markers before deletion. Review terraform -chdir=terraform/bootstrap plan -destroy from the workstation. Use terraform -chdir=terraform/bootstrap destroy only when the controller and bucket can be retired. Check billing again later.

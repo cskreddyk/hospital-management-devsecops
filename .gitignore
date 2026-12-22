@@ -1,0 +1,15 @@
+.env
+.env.*
+*.tfstate*
+*.tfvars
+.terraform/
+*.plan
+*.pem
+*.key
+*.pfx
+*.kubeconfig
+__pycache__/
+node_modules/
+dist/
+*.dump
+reports/

@@ -1,0 +1,7 @@
+*
+!web/
+!web/**
+!api/
+!api/main.py
+!api/requirements.txt
+web/node_modules

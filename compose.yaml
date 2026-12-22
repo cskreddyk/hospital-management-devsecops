@@ -1,0 +1,267 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hms
+      POSTGRES_PASSWORD: $DB_PASS
+      POSTGRES_DB: hms
+      PGDATA: /var/lib/postgresql/data/pgdata
+    restart: unless-stopped
+    volumes:
+    - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U hms
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    environment:
+      CACHE_PASS: $CACHE_PASS
+    restart: unless-stopped
+    command:
+    - sh
+    - -ec
+    - exec docker-entrypoint.sh redis-server --requirepass "$$CACHE_PASS"
+    volumes:
+    - redis:/data
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - redis-cli -a "$$CACHE_PASS" ping | grep PONG
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: hms
+      RABBITMQ_DEFAULT_PASS: $MQ_PASS
+    restart: unless-stopped
+    volumes:
+    - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - rabbitmq-diagnostics -q ping
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  web:
+    image: hms:local
+    environment:
+      ROLE: web
+      STAFF_KEY: $STAFF_KEY
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+    - 127.0.0.1:8080:8000
+  patients:
+    image: hms:local
+    environment:
+      ROLE: patients
+      STAFF_KEY: $STAFF_KEY
+      DB_PASS: $DB_PASS
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  doctors:
+    image: hms:local
+    environment:
+      ROLE: doctors
+      STAFF_KEY: $STAFF_KEY
+      DB_PASS: $DB_PASS
+      CACHE_PASS: $CACHE_PASS
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  appointments:
+    image: hms:local
+    environment:
+      ROLE: appointments
+      STAFF_KEY: $STAFF_KEY
+      DB_PASS: $DB_PASS
+      MQ_PASS: $MQ_PASS
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  pharmacy:
+    image: hms:local
+    environment:
+      ROLE: pharmacy
+      STAFF_KEY: $STAFF_KEY
+      DB_PASS: $DB_PASS
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  billing:
+    image: hms:local
+    environment:
+      ROLE: billing
+      STAFF_KEY: $STAFF_KEY
+      DB_PASS: $DB_PASS
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  laboratory:
+    image: hms:local
+    environment:
+      ROLE: laboratory
+      STAFF_KEY: $STAFF_KEY
+      DB_PASS: $DB_PASS
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  records:
+    image: hms:local
+    environment:
+      ROLE: records
+      STAFF_KEY: $STAFF_KEY
+      DB_PASS: $DB_PASS
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  notifications:
+    image: hms:local
+    environment:
+      ROLE: notifications
+      STAFF_KEY: $STAFF_KEY
+      DB_PASS: $DB_PASS
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  worker:
+    image: hms:local
+    environment:
+      ROLE: worker
+      STAFF_KEY: $STAFF_KEY
+      DB_PASS: $DB_PASS
+      MQ_PASS: $MQ_PASS
+    restart: unless-stopped
+    command:
+    - python
+    - main.py
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  init:
+    image: hms:local
+    environment:
+      ROLE: init
+      STAFF_KEY: $STAFF_KEY
+      DB_PASS: $DB_PASS
+    restart: 'no'
+    command:
+    - python
+    - main.py
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pull_policy: never
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+volumes:
+  postgres: {}
+  redis: {}
+  rabbitmq: {}

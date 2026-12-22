@@ -1,0 +1,25 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: desk-bluegreen
+spec:
+  hosts:
+  - desk-bluegreen
+  http:
+  - match:
+    - uri:
+        exact: /health
+      method:
+        exact: GET
+    route:
+    - destination:
+        host: desk-bluegreen-stable
+      weight: 100
+    mirror:
+      host: desk-bluegreen-preview
+    mirrorPercentage:
+      value: 100.0
+  - route:
+    - destination:
+        host: desk-bluegreen-stable
+      weight: 100

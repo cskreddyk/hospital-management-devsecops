@@ -1,0 +1,18 @@
+grafana:
+  service:
+    type: ClusterIP
+prometheus:
+  prometheusSpec:
+    retention: 2d
+additionalPrometheusRulesMap:
+  hospital:
+    groups:
+    - name: hospital
+      rules:
+      - alert: HospitalDeploymentUnavailable
+        expr: kube_deployment_status_replicas_unavailable{namespace=~"hms-.*"} > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Hospital deployment has unavailable replicas

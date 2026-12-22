@@ -1,0 +1,19 @@
+pipeline {
+ agent { label 'hms-infra' }
+ options { disableConcurrentBuilds(); timeout(time:30,unit:'MINUTES') }
+ stages {
+  stage('Review EKS removal') {
+   steps { dir('terraform/eks') {
+    sh '''
+      set -eu
+      test "$(aws sts get-caller-identity --query Account --output text)" = "$EXPECTED_ACCOUNT"
+      terraform init -backend-config="bucket=$STATE_BUCKET"
+      terraform plan -destroy -out=remove.plan
+    '''
+    input message:'Confirm backups, data retention and exact destroy plan. Removes the hms EKS stack.', submitter:'hms-infra-admins'
+    sh 'terraform apply remove.plan'
+   } }
+  }
+ }
+ post { always { deleteDir() } }
+}

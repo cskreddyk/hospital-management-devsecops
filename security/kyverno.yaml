@@ -1,0 +1,28 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: hospital-app-nonroot
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+  - name: require-nonroot
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+          namespaces:
+          - hms-*
+          selector:
+            matchLabels:
+              tier: app
+    validate:
+      message: Run all app containers as non-root
+      pattern:
+        spec:
+          containers:
+          - name: '*'
+            securityContext:
+              runAsNonRoot: true
+              allowPrivilegeEscalation: false

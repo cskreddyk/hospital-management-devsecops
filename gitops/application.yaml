@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hospital-dev
+spec:
+  project: default
+  source:
+    repoURL: https://example.invalid/hms.git
+    targetRevision: main
+    path: k8s/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: hms-dev
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true

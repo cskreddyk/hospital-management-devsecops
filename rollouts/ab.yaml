@@ -1,0 +1,20 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: desk-bluegreen
+spec:
+  hosts:
+  - desk-bluegreen
+  http:
+  - match:
+    - headers:
+        x-demo:
+          exact: preview
+    route:
+    - destination:
+        host: desk-bluegreen-preview
+      weight: 100
+  - route:
+    - destination:
+        host: desk-bluegreen-stable
+      weight: 100

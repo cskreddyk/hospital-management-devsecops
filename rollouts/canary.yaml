@@ -1,0 +1,185 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: desk-canary-stable
+spec:
+  selector:
+    app: desk-canary
+  ports:
+  - port: 8000
+    name: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: desk-canary-preview
+spec:
+  selector:
+    app: desk-canary
+  ports:
+  - port: 8000
+    name: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: desk-canary
+spec:
+  selector:
+    app: desk-canary
+  ports:
+  - port: 8000
+    name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: desk-canary
+spec:
+  podSelector:
+    matchLabels:
+      app: desk-canary
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: argo-rollouts
+    - podSelector:
+        matchLabels:
+          tier: app
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          tier: app
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: desk-canary
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: desk-canary
+  template:
+    metadata:
+      labels:
+        app: desk-canary
+        tier: app
+    spec:
+      automountServiceAccountToken: false
+      serviceAccountName: hms
+      containers:
+      - name: web
+        image: hms:local
+        env:
+        - name: ROLE
+          value: web
+        - name: STAFF_KEY
+          valueFrom:
+            secretKeyRef:
+              name: hms
+              key: STAFF_KEY
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: '1'
+            memory: 384Mi
+        ports:
+        - containerPort: 8000
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          periodSeconds: 15
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          failureThreshold: 30
+          periodSeconds: 3
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 10001
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        envFrom:
+        - configMapRef:
+            name: settings
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+      - name: tmp
+        emptyDir: {}
+  strategy:
+    canary:
+      stableService: desk-canary-stable
+      canaryService: desk-canary-preview
+      trafficRouting:
+        istio:
+          virtualService:
+            name: desk-canary
+            routes:
+            - primary
+      steps:
+      - setWeight: 10
+      - pause:
+          duration: 60s
+      - analysis:
+          templates:
+          - templateName: desk-health
+      - setWeight: 50
+      - pause: {}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: desk-canary
+spec:
+  hosts:
+  - desk-canary
+  http:
+  - name: primary
+    route:
+    - destination:
+        host: desk-canary-stable
+      weight: 100
+    - destination:
+        host: desk-canary-preview
+      weight: 0
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: desk-health
+spec:
+  metrics:
+  - name: ready
+    interval: 15s
+    count: 3
+    successCondition: result == "true"
+    failureLimit: 0
+    provider:
+      web:
+        url: http://desk-canary-preview.hms-dev.svc.cluster.local:8000/ready
+        timeoutSeconds: 5
+        jsonPath: '{$.ok}'

@@ -1,0 +1,6 @@
+customRules:
+  hospital.yaml: "- rule: Hospital container process shell\n  desc: Review interactive\
+    \ maintenance events in hospital pods\n  condition: spawned_process and container\
+    \ and proc.name in (bash, sh) and k8s.ns.name startswith \"hms-\"\n  output: Hospital\
+    \ shell event (namespace=%k8s.ns.name pod=%k8s.pod.name user=%user.name)\n  priority:\
+    \ NOTICE\n"
