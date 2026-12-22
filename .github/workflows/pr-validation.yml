@@ -1,0 +1,149 @@
+name: Hospital DevSecOps CI
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  secret-scanning:
+    name: Gitleaks Secret Scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run Gitleaks
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --redact
+
+  python-testing:
+    name: Python Unit Testing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Dependencies
+        run: |
+          python3 -m venv /tmp/hms-venv
+          /tmp/hms-venv/bin/pip install -r api/requirements.txt
+          /tmp/hms-venv/bin/pip install PyYAML
+
+      - name: Execute Unit Tests
+        run: |
+          /tmp/hms-venv/bin/python -m unittest discover -s tests -v
+
+      - name: Validate Project Structure
+        run: |
+          /tmp/hms-venv/bin/python scripts/check.py
+
+  docker-validation:
+    name: Docker Build Validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Generate Test Credentials
+        run: python3 scripts/init.py
+
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+
+      - name: Build Docker Image
+        run: docker build -t hms:ci .
+
+      - name: Verify Non-Root Container
+        run: |
+          USER_ID=$(docker run --rm hms:ci id -u)
+          test "$USER_ID" != "0"
+
+      - name: Cleanup Credentials
+        if: always()
+        run: rm -f .env
+
+  terraform-validation:
+    name: Terraform Validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.15.8
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive terraform
+
+      - name: Bootstrap Initialization
+        run: terraform -chdir=terraform/bootstrap init -backend=false
+
+      - name: Bootstrap Validation
+        run: terraform -chdir=terraform/bootstrap validate
+
+      - name: EKS Initialization
+        run: terraform -chdir=terraform/eks init -backend=false
+
+      - name: EKS Validation
+        run: terraform -chdir=terraform/eks validate
+
+  kubernetes-validation:
+    name: Kubernetes and Helm Validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Verify Tools
+        run: |
+          kubectl version --client
+          helm version
+
+      - name: Validate Dev Environment
+        run: kubectl kustomize k8s/dev > /dev/null
+
+      - name: Validate QA Environment
+        run: kubectl kustomize k8s/qa > /dev/null
+
+      - name: Validate Production Environment
+        run: kubectl kustomize k8s/prod > /dev/null
+
+      - name: Helm Chart Validation
+        run: helm lint helm/hms
+
+      - name: Helm Template Rendering
+        run: helm template hms helm/hms > /dev/null
