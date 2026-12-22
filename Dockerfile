@@ -2,7 +2,7 @@ FROM node:22-alpine AS ui
 WORKDIR /ui
 COPY web/ .
 RUN npm install --ignore-scripts && npm run build
-FROM python:3.12-slim
+FROM python:3.15-slim
 WORKDIR /srv
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY api/requirements.txt .
