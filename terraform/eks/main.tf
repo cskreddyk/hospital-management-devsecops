@@ -35,7 +35,7 @@ module "vpc" {
 }
 module "eks" {
   source                                   = "terraform-aws-modules/eks/aws"
-  version                                  = "20.37.2"
+  version                                  = "21.30.2"
   cluster_name                             = "hms"
   cluster_version                          = var.kubernetes_version
   cluster_endpoint_private_access          = true
