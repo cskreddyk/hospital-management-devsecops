@@ -1,4 +1,4 @@
-FROM node:22-alpine AS ui
+FROM node:26-alpine AS ui
 WORKDIR /ui
 COPY web/ .
 RUN npm install --ignore-scripts && npm run build
